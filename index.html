@@ -641,6 +641,10 @@
             .discord-card { flex-direction: column; text-align: center; }
         }
     </style>
+
+    <!-- Firebase Compat SDK للعمل مباشرة على GitHub Pages -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
@@ -774,6 +778,16 @@
     </div>
 
     <script>
+        // حط بيانات مشروع Firebase متاعك هنا باش كل الأبليكاسيونات توصل للكل أونلاين
+        const FIREBASE_CONFIG = {
+            apiKey: "PUT_YOUR_FIREBASE_API_KEY",
+            authDomain: "PUT_YOUR_PROJECT.firebaseapp.com",
+            projectId: "PUT_YOUR_PROJECT_ID",
+            storageBucket: "PUT_YOUR_PROJECT.appspot.com",
+            messagingSenderId: "PUT_YOUR_SENDER_ID",
+            appId: "PUT_YOUR_APP_ID"
+        };
+
         const DISCORD_CLIENT_ID = "1580897041478062173";
         const DISCORD_REDIRECT_URI = "https://skizo869-dev.github.io/whitelist/";
         const OWNER_DISCORD_ID = "1356770686466658467";
@@ -793,20 +807,82 @@
         let whitelisterUsers = JSON.parse(localStorage.getItem("bc_whitelister_v14") || "{}");
         let currentAppType = null;
 
-        function reloadFromStorage() {
-            pendingSubmissions = JSON.parse(localStorage.getItem("bc_pending_v14") || "[]");
-            logsSubmissions = JSON.parse(localStorage.getItem("bc_logs_v14") || "[]");
-            appCounter = Number(localStorage.getItem("bc_counter_v14") || "0");
-            acceptedUsers = JSON.parse(localStorage.getItem("bc_accepted_v14") || "{}");
-            whitelisterUsers = JSON.parse(localStorage.getItem("bc_whitelister_v14") || "{}");
+        let db = null;
+        const hasFirebaseConfig = FIREBASE_CONFIG.projectId && !FIREBASE_CONFIG.projectId.startsWith("PUT_YOUR_");
+
+        if (hasFirebaseConfig && window.firebase && firebase.apps) {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(FIREBASE_CONFIG);
+            }
+            db = firebase.firestore();
         }
 
-        function saveData() {
+        function saveLocalCache() {
             localStorage.setItem("bc_pending_v14", JSON.stringify(pendingSubmissions));
             localStorage.setItem("bc_logs_v14", JSON.stringify(logsSubmissions));
             localStorage.setItem("bc_counter_v14", String(appCounter));
             localStorage.setItem("bc_accepted_v14", JSON.stringify(acceptedUsers));
             localStorage.setItem("bc_whitelister_v14", JSON.stringify(whitelisterUsers));
+        }
+
+        function rebuildRoleMapsFromRecords() {
+            const nextAccepted = {};
+            const nextWhitelister = {};
+
+            [...logsSubmissions, ...pendingSubmissions].forEach(rec => {
+                if (rec.type === "whitelist" && rec.status === "accepted") {
+                    nextAccepted[rec.sessionId] = true;
+                }
+                if (rec.type === "whitelister" && rec.status === "accepted") {
+                    nextWhitelister[rec.sessionId] = true;
+                }
+            });
+
+            acceptedUsers = { ...acceptedUsers, ...nextAccepted };
+            whitelisterUsers = { ...whitelisterUsers, ...nextWhitelister };
+        }
+
+        function startCloudSync() {
+            if (!db) {
+                setNote("تنبيه: حط بيانات Firebase في FIREBASE_CONFIG باش الأبليكاسيونات توصل من أي جهاز أونلاين.");
+                return;
+            }
+
+            db.collection("bestcity_state").doc("main_counter").onSnapshot((doc) => {
+                if (doc.exists && typeof doc.data().appCounter === "number") {
+                    appCounter = Math.max(appCounter, doc.data().appCounter);
+                    saveLocalCache();
+                }
+            });
+
+            db.collection("bestcity_applications").onSnapshot((snapshot) => {
+                const allDocs = [];
+                snapshot.forEach((doc) => {
+                    allDocs.push({ id: doc.id, ...doc.data() });
+                });
+
+                pendingSubmissions = allDocs
+                    .filter(item => item.status === "attente")
+                    .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+                logsSubmissions = allDocs
+                    .filter(item => item.status === "accepted" || item.status === "refused")
+                    .sort((a, b) => (b.decidedAt || b.createdAtMs || 0) - (a.decidedAt || a.createdAtMs || 0));
+
+                rebuildRoleMapsFromRecords();
+                saveLocalCache();
+                refreshUI();
+
+                if (document.getElementById("acceptedRefusedPage").classList.contains("active")) {
+                    renderDecisionsList();
+                }
+                if (document.getElementById("logsAppPage").classList.contains("active")) {
+                    renderLogsList();
+                }
+            }, (err) => {
+                console.error("Firestore error:", err);
+                setNote("تعذّر الاتصال بـ Firestore — تأكد من Firebase Rules والـ config.");
+            });
         }
 
         function applyVerifiedDiscordAccount(discordName, discordId = "") {
@@ -1142,7 +1218,7 @@
             }
         }
 
-        function handleSubmit(e) {
+        async function handleSubmit(e) {
             e.preventDefault();
             if (!currentSession || !verifiedProfile || !verifiedProfile.discordName) return;
 
@@ -1170,55 +1246,85 @@
                 answers[lbl] = idx === 0 ? verifiedProfile.discordName : values[idx];
             });
 
+            const nowMs = Date.now();
+            const nowLabel = new Date(nowMs).toLocaleString();
+            const docId = `${currentAppType}_${currentSession}_${nowMs}`;
+
             appCounter += 1;
             const appNumber = appCounter;
 
-            if (currentAppType === "whitelist" || currentAppType === "whitelister") {
-                pendingSubmissions = pendingSubmissions.filter(item => !(item.sessionId === currentSession && item.type === currentAppType));
-                pendingSubmissions.unshift({
-                    id: `${currentAppType}_${currentSession}_${Date.now()}`,
-                    appNumber,
-                    sessionId: currentSession,
-                    discordName: verifiedProfile.discordName,
-                    type: currentAppType,
-                    answers,
-                    status: "attente",
-                    updatedAt: new Date().toLocaleString()
-                });
+            const newRecord = {
+                id: docId,
+                appNumber,
+                sessionId: currentSession,
+                discordName: verifiedProfile.discordName,
+                type: currentAppType,
+                answers,
+                status: "attente",
+                createdAtMs: nowMs,
+                updatedAt: nowLabel
+            };
 
-                saveData();
-                refreshUI();
-                renderDecisionsList();
-
-                document.getElementById("appForm").style.display = "none";
-                document.getElementById("successMsg").style.display = "block";
-                document.getElementById("successTitle").textContent = `Application #${appNumber} Sent!`;
-                document.getElementById("successDesc").textContent = "Arrived in Accepted & Refused (Role: En Attente).";
+            if (db) {
+                try {
+                    const counterRef = db.collection("bestcity_state").doc("main_counter");
+                    await db.runTransaction(async (tx) => {
+                        const snap = await tx.get(counterRef);
+                        const currentCloudNum = snap.exists && typeof snap.data().appCounter === "number"
+                            ? snap.data().appCounter
+                            : appCounter - 1;
+                        const nextNum = currentCloudNum + 1;
+                        newRecord.appNumber = nextNum;
+                        tx.set(counterRef, { appCounter: nextNum }, { merge: true });
+                        tx.set(db.collection("bestcity_applications").doc(docId), newRecord);
+                    });
+                } catch (err) {
+                    console.error("Failed to save to Firestore:", err);
+                }
             } else {
-                saveData();
-                document.getElementById("appForm").style.display = "none";
-                document.getElementById("successMsg").style.display = "block";
-                document.getElementById("successTitle").textContent = `Application #${appNumber} Submitted!`;
-                document.getElementById("successDesc").textContent = "Your application has been submitted.";
+                pendingSubmissions = pendingSubmissions.filter(item => !(item.sessionId === currentSession && item.type === currentAppType));
+                pendingSubmissions.unshift(newRecord);
+                saveLocalCache();
+                renderDecisionsList();
             }
+
+            refreshUI();
+
+            document.getElementById("appForm").style.display = "none";
+            document.getElementById("successMsg").style.display = "block";
+            document.getElementById("successTitle").textContent = `Application #${newRecord.appNumber} Sent!`;
+            document.getElementById("successDesc").textContent = "Arrived in Accepted & Refused (Role: En Attente).";
 
             setTimeout(closeForm, 2000);
         }
 
-        function setDecision(subId, decision) {
-            const idx = pendingSubmissions.findIndex(item => item.id === subId);
-            if (idx === -1) return;
+        async function setDecision(subId, decision) {
+            const target = pendingSubmissions.find(item => item.id === subId);
+            if (!target) return;
 
-            const target = pendingSubmissions[idx];
-            pendingSubmissions.splice(idx, 1);
+            const decidedAt = Date.now();
+            const decidedAtLabel = new Date(decidedAt).toLocaleString();
 
-            const loggedRecord = {
+            if (db) {
+                try {
+                    await db.collection("bestcity_applications").doc(subId).update({
+                        status: decision,
+                        decidedAt,
+                        decidedAtLabel
+                    });
+                    return;
+                } catch (err) {
+                    console.error("Failed to update decision in Firestore:", err);
+                }
+            }
+
+            pendingSubmissions = pendingSubmissions.filter(item => item.id !== subId);
+            logsSubmissions.unshift({
                 ...target,
                 status: decision,
-                decidedAt: Date.now(),
-                decidedAtLabel: new Date().toLocaleString()
-            };
-            logsSubmissions.unshift(loggedRecord);
+                decidedAt,
+                decidedAtLabel
+            });
 
             if (target.type === "whitelist") {
                 acceptedUsers[target.sessionId] = (decision === "accepted");
@@ -1226,7 +1332,7 @@
                 whitelisterUsers[target.sessionId] = (decision === "accepted");
             }
 
-            saveData();
+            saveLocalCache();
             renderDecisionsList();
             renderLogsList();
             refreshUI();
@@ -1243,7 +1349,7 @@
             }
 
             list.innerHTML = pendingSubmissions.map(sub => {
-                const boxes = Object.entries(sub.answers).map(([k, v]) => `
+                const boxes = Object.entries(sub.answers || {}).map(([k, v]) => `
                     <div class="answer-box">
                         <span>${k}</span>
                         <div>${v}</div>
@@ -1286,7 +1392,7 @@
             }
 
             list.innerHTML = logsSubmissions.map(sub => {
-                const boxes = Object.entries(sub.answers).map(([k, v]) => `
+                const boxes = Object.entries(sub.answers || {}).map(([k, v]) => `
                     <div class="answer-box">
                         <span>${k}</span>
                         <div>${v}</div>
@@ -1377,19 +1483,9 @@
             }
         });
 
-        window.addEventListener("storage", () => {
-            reloadFromStorage();
-            refreshUI();
-            if (document.getElementById("acceptedRefusedPage").classList.contains("active")) {
-                renderDecisionsList();
-            }
-            if (document.getElementById("logsAppPage").classList.contains("active")) {
-                renderLogsList();
-            }
-        });
-
         setInterval(refreshUI, 30000);
         handleAutoDiscordFromUrl();
+        startCloudSync();
         refreshUI();
     </script>
 
