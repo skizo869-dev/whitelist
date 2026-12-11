@@ -1298,6 +1298,20 @@
             const docId = `${currentAppType}_${sKey}_${nowMs}`;
 
             let finalNumber = appCounter + 1;
+            let savedToCloud = false;
+            let cloudErr = "";
+
+            if (db) {
+                try {
+                    const counterDoc = await db.collection("bestcity_state").doc("main_counter").get();
+                    const cloudCounter = (counterDoc.exists && typeof counterDoc.data().appCounter === "number")
+                        ? counterDoc.data().appCounter
+                        : appCounter;
+                    finalNumber = Math.max(appCounter, cloudCounter) + 1;
+                } catch (_) {
+                    finalNumber = appCounter + 1;
+                }
+            }
 
             const newRecord = {
                 id: docId,
@@ -1313,27 +1327,19 @@
 
             if (db) {
                 try {
-                    const counterRef = db.collection("bestcity_state").doc("main_counter");
-                    await db.runTransaction(async (tx) => {
-                        const snap = await tx.get(counterRef);
-                        const currentCloudNum = snap.exists && typeof snap.data().appCounter === "number"
-                            ? snap.data().appCounter
-                            : appCounter;
-                        const nextNum = currentCloudNum + 1;
-                        newRecord.appNumber = nextNum;
-                        finalNumber = nextNum;
-                        tx.set(counterRef, { appCounter: nextNum }, { merge: true });
-                        tx.set(db.collection("bestcity_applications").doc(docId), newRecord);
-                    });
-                    appCounter = Math.max(appCounter, finalNumber);
+                    await db.collection("bestcity_applications").doc(docId).set(newRecord);
+                    await db.collection("bestcity_state").doc("main_counter").set(
+                        { appCounter: finalNumber },
+                        { merge: true }
+                    );
+                    savedToCloud = true;
                 } catch (err) {
-                    console.error("Failed to save to Firestore:", err);
-                    appCounter = finalNumber;
+                    cloudErr = err && err.message ? err.message : String(err);
+                    console.error("Firestore error:", err);
                 }
-            } else {
-                appCounter = finalNumber;
             }
 
+            appCounter = finalNumber;
             allSubmissions = [newRecord, ...allSubmissions.filter(item => item.id !== docId)];
             syncListsFromAll();
             saveLocalCache();
@@ -1342,7 +1348,9 @@
             document.getElementById("appForm").style.display = "none";
             document.getElementById("successMsg").style.display = "block";
             document.getElementById("successTitle").textContent = `Application #${finalNumber} Sent!`;
-            document.getElementById("successDesc").textContent = "Arrived in Accepted & Refused (Role: En Attente).";
+            document.getElementById("successDesc").textContent = savedToCloud
+                ? "Sent to your site dashboard."
+                : `Local only — Cloud error: ${cloudErr}`;
 
             isSubmitting = false;
             setTimeout(closeForm, 2000);
