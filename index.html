@@ -263,6 +263,8 @@
             align-items: center;
             position: relative;
             overflow: hidden;
+            opacity: 1;
+            pointer-events: auto;
         }
 
         .card.locked {
@@ -642,7 +644,6 @@
         }
     </style>
 
-    <!-- Firebase Compat SDK للعمل مباشرة على GitHub Pages -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
@@ -778,7 +779,6 @@
     </div>
 
     <script>
-        // حط بيانات مشروع Firebase متاعك هنا باش كل الأبليكاسيونات توصل للكل أونلاين
         const FIREBASE_CONFIG = {
             apiKey: "PUT_YOUR_FIREBASE_API_KEY",
             authDomain: "PUT_YOUR_PROJECT.firebaseapp.com",
@@ -843,10 +843,7 @@
         }
 
         function startCloudSync() {
-            if (!db) {
-                setNote("تنبيه: حط بيانات Firebase في FIREBASE_CONFIG باش الأبليكاسيونات توصل من أي جهاز أونلاين.");
-                return;
-            }
+            if (!db) return;
 
             db.collection("bestcity_state").doc("main_counter").onSnapshot((doc) => {
                 if (doc.exists && typeof doc.data().appCounter === "number") {
@@ -881,7 +878,6 @@
                 }
             }, (err) => {
                 console.error("Firestore error:", err);
-                setNote("تعذّر الاتصال بـ Firestore — تأكد من Firebase Rules والـ config.");
             });
         }
 
@@ -898,7 +894,7 @@
             sessionStorage.setItem(PROFILE_KEY, JSON.stringify(verifiedProfile));
 
             refreshUI();
-            setNote("", "");
+            setNote("Discord verified — WHITELIST is now unlocked.", "ok");
         }
 
         function setNote(msg, type = "") {
@@ -984,7 +980,7 @@
                 } else if (cooldownMs > 0) {
                     desc.textContent = `Refused. You can apply again after ${formatRemainingTime(cooldownMs)}.`;
                 } else {
-                    desc.textContent = "Discord verified. Your Discord name is filled automatically.";
+                    desc.textContent = "Discord verified. Whitelist is unlocked and your Discord name is filled automatically.";
                 }
                 authBtn.textContent = "Verified ✓";
             } else {
