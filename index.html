@@ -607,6 +607,11 @@
             cursor: pointer;
         }
 
+        .submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
         .success-msg {
             display: none;
             text-align: center;
@@ -640,9 +645,9 @@
     <nav>
         <a class="brand-text" onclick="showSection('mainView')">BEST<span>CITY</span></a>
         <ul class="nav-links">
-            <li><a onclick="showSection('mainView')">Home</a></li>
-            <li><a onclick="showSection('mainView')">Events</a></li>
-            <li><a onclick="showSection('mainView')">Rules</a></li>
+            <li><a id="navHome" onclick="showSection('mainView')">Home</a></li>
+            <li><a id="navEvents" onclick="showSection('mainView')">Events</a></li>
+            <li><a id="navRules" onclick="showSection('mainView')">Rules</a></li>
             <li><a class="active" id="navApps" onclick="showSection('mainView')">Applications</a></li>
             <li><button type="button" id="navLogsApp" onclick="openLogsApp()">Logs Application</button></li>
             <li><button type="button" id="navAcceptedRefused" onclick="openAcceptedRefused()">Accepted & Refused</button></li>
@@ -740,7 +745,7 @@
 
             <form id="appForm" onsubmit="handleSubmit(event)">
                 <div id="fieldsContainer"></div>
-                <button type="submit" class="submit-btn">Submit Application</button>
+                <button type="submit" class="submit-btn" id="submitAppBtn">Submit Application</button>
             </form>
 
             <div class="success-msg" id="successMsg">
@@ -779,21 +784,23 @@
         const DISCORD_REDIRECT_URI = "https://skizo869-dev.github.io/whitelist/";
         const OWNER_DISCORD_ID = "1356770686466658467";
         const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-        const SESSION_KEY = "bc_discord_verified_user";
-        const PROFILE_KEY = "bc_discord_verified_profile_v14";
-        const OWNER_SESSION_KEY = "bc_owner_verified_id";
+
+        const SESSION_KEY = "bc_discord_verified_user_v16";
+        const PROFILE_KEY = "bc_discord_verified_profile_v16";
+        const OWNER_SESSION_KEY = "bc_owner_verified_id_v16";
 
         let currentSession = sessionStorage.getItem(SESSION_KEY) || "";
         let verifiedProfile = JSON.parse(sessionStorage.getItem(PROFILE_KEY) || "null");
         let loggedOwnerId = sessionStorage.getItem(OWNER_SESSION_KEY) || "";
 
-        let allSubmissions = JSON.parse(localStorage.getItem("bc_all_apps_v14") || "[]");
+        let allSubmissions = JSON.parse(localStorage.getItem("bc_all_apps_v16") || "[]");
         let pendingSubmissions = [];
         let logsSubmissions = [];
-        let appCounter = Number(localStorage.getItem("bc_counter_v14") || "0");
-        let acceptedUsers = JSON.parse(localStorage.getItem("bc_accepted_v14") || "{}");
-        let whitelisterUsers = JSON.parse(localStorage.getItem("bc_whitelister_v14") || "{}");
+        let appCounter = Number(localStorage.getItem("bc_counter_v16") || "0");
+        let acceptedUsers = {};
+        let whitelisterUsers = {};
         let currentAppType = null;
+        let isSubmitting = false;
 
         let db = null;
         const hasFirebaseConfig = FIREBASE_CONFIG.projectId && !FIREBASE_CONFIG.projectId.startsWith("PUT_YOUR_");
@@ -805,21 +812,41 @@
             db = firebase.firestore();
         }
 
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function normalizeSessionKey(sessionId, discordName = "") {
+            const id = String(sessionId || "").trim();
+            if (id) return id;
+            const name = String(discordName || "").trim();
+            return name ? ("discord_user_" + name.toLowerCase().replace(/\s+/g, "_")) : "";
+        }
+
         function syncListsFromAll() {
             pendingSubmissions = allSubmissions
-                .filter(item => item.status === "attente")
-                .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                .filter(item =>
+                    item.status === "attente" &&
+                    normalizeSessionKey(item.sessionId, item.discordName) &&
+                    Number(item.createdAtMs) > 0
+                )
+                .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
 
             logsSubmissions = allSubmissions
                 .slice()
-                .sort((a, b) => (b.decidedAt || b.createdAtMs || 0) - (a.decidedAt || a.createdAtMs || 0));
+                .sort((a, b) => (Number(b.decidedAt || b.createdAtMs) || 0) - (Number(a.decidedAt || a.createdAtMs) || 0));
         }
 
         function saveLocalCache() {
-            localStorage.setItem("bc_all_apps_v14", JSON.stringify(allSubmissions));
-            localStorage.setItem("bc_counter_v14", String(appCounter));
-            localStorage.setItem("bc_accepted_v14", JSON.stringify(acceptedUsers));
-            localStorage.setItem("bc_whitelister_v14", JSON.stringify(whitelisterUsers));
+            localStorage.setItem("bc_all_apps_v16", JSON.stringify(allSubmissions));
+            localStorage.setItem("bc_counter_v16", String(appCounter));
+            localStorage.setItem("bc_accepted_v16", JSON.stringify(acceptedUsers));
+            localStorage.setItem("bc_whitelister_v16", JSON.stringify(whitelisterUsers));
         }
 
         function rebuildRoleMapsFromRecords() {
@@ -827,16 +854,18 @@
             const nextWhitelister = {};
 
             allSubmissions.forEach(rec => {
+                const sKey = normalizeSessionKey(rec.sessionId, rec.discordName);
+                if (!sKey) return;
                 if (rec.type === "whitelist" && rec.status === "accepted") {
-                    nextAccepted[rec.sessionId] = true;
+                    nextAccepted[sKey] = true;
                 }
                 if (rec.type === "whitelister" && rec.status === "accepted") {
-                    nextWhitelister[rec.sessionId] = true;
+                    nextWhitelister[sKey] = true;
                 }
             });
 
-            acceptedUsers = { ...acceptedUsers, ...nextAccepted };
-            whitelisterUsers = { ...whitelisterUsers, ...nextWhitelister };
+            acceptedUsers = nextAccepted;
+            whitelisterUsers = nextWhitelister;
         }
 
         function startCloudSync() {
@@ -847,7 +876,7 @@
 
             db.collection("bestcity_state").doc("main_counter").onSnapshot((doc) => {
                 if (doc.exists && typeof doc.data().appCounter === "number") {
-                    appCounter = Math.max(appCounter, doc.data().appCounter);
+                    appCounter = Math.max(0, doc.data().appCounter);
                     saveLocalCache();
                 }
             });
@@ -855,14 +884,18 @@
             db.collection("bestcity_applications").onSnapshot((snapshot) => {
                 const cloudDocs = [];
                 snapshot.forEach((doc) => {
-                    cloudDocs.push({ id: doc.id, ...doc.data() });
+                    const data = doc.data() || {};
+                    const sKey = normalizeSessionKey(data.sessionId, data.discordName);
+                    if (sKey && (data.status === "attente" || data.status === "accepted" || data.status === "refused")) {
+                        cloudDocs.push({
+                            id: doc.id,
+                            ...data,
+                            sessionId: sKey
+                        });
+                    }
                 });
 
-                const mergedById = new Map();
-                allSubmissions.forEach(item => mergedById.set(item.id, item));
-                cloudDocs.forEach(item => mergedById.set(item.id, item));
-
-                allSubmissions = Array.from(mergedById.values());
+                allSubmissions = cloudDocs;
                 syncListsFromAll();
                 rebuildRoleMapsFromRecords();
                 saveLocalCache();
@@ -883,9 +916,7 @@
             const cleanName = String(discordName || "").trim();
             if (!cleanName) return;
 
-            currentSession = discordId
-                ? String(discordId).trim()
-                : ("discord_user_" + cleanName.toLowerCase().replace(/\s+/g, "_"));
+            currentSession = normalizeSessionKey(discordId, cleanName);
             verifiedProfile = { discordName: cleanName };
 
             sessionStorage.setItem(SESSION_KEY, currentSession);
@@ -895,18 +926,34 @@
         }
 
         function getUserPendingWhitelist() {
-            if (!currentSession) return null;
-            return pendingSubmissions.find(item => item.sessionId === currentSession && item.type === "whitelist") || null;
+            const sKey = normalizeSessionKey(currentSession, verifiedProfile && verifiedProfile.discordName);
+            if (!sKey) return null;
+            return pendingSubmissions.find(
+                item =>
+                    normalizeSessionKey(item.sessionId, item.discordName) === sKey &&
+                    item.type === "whitelist" &&
+                    item.status === "attente" &&
+                    Number(item.createdAtMs) > 0
+            ) || null;
         }
 
         function getUserLatestRefusedWhitelist() {
-            if (!currentSession) return null;
-            return allSubmissions.find(item => item.sessionId === currentSession && item.type === "whitelist" && item.status === "refused") || null;
+            const sKey = normalizeSessionKey(currentSession, verifiedProfile && verifiedProfile.discordName);
+            if (!sKey) return null;
+            const refusedList = allSubmissions
+                .filter(item =>
+                    normalizeSessionKey(item.sessionId, item.discordName) === sKey &&
+                    item.type === "whitelist" &&
+                    item.status === "refused" &&
+                    Number(item.decidedAt) > 0
+                )
+                .sort((a, b) => (Number(b.decidedAt || b.createdAtMs) || 0) - (Number(a.decidedAt || a.createdAtMs) || 0));
+            return refusedList[0] || null;
         }
 
         function getRemainingCooldownMs(refusedRec) {
             if (!refusedRec || !refusedRec.decidedAt) return 0;
-            return Math.max(0, TWENTY_FOUR_HOURS_MS - (Date.now() - refusedRec.decidedAt));
+            return Math.max(0, TWENTY_FOUR_HOURS_MS - (Date.now() - Number(refusedRec.decidedAt)));
         }
 
         function formatRemainingTime(ms) {
@@ -921,13 +968,15 @@
         }
 
         function isAcceptedUser() {
-            return Boolean(currentSession && acceptedUsers[currentSession] === true);
+            const sKey = normalizeSessionKey(currentSession, verifiedProfile && verifiedProfile.discordName);
+            return Boolean(sKey && acceptedUsers[sKey] === true);
         }
 
         function isWhitelister() {
             if (isOwner()) return true;
-            if (!currentSession) return false;
-            return Boolean(whitelisterUsers[currentSession] === true);
+            const sKey = normalizeSessionKey(currentSession, verifiedProfile && verifiedProfile.discordName);
+            if (!sKey) return false;
+            return Boolean(whitelisterUsers[sKey] === true);
         }
 
         function refreshUI() {
@@ -1127,7 +1176,7 @@
         };
 
         function openForm(type) {
-            if (!currentSession || !verifiedProfile || !verifiedProfile.discordName) {
+            if (!currentSession || !verifiedProfile || !verifiedProfile.discordName || !applications[type]) {
                 return;
             }
 
@@ -1153,7 +1202,10 @@
             const container = document.getElementById("fieldsContainer");
             const form = document.getElementById("appForm");
             const success = document.getElementById("successMsg");
+            const submitBtn = document.getElementById("submitAppBtn");
 
+            isSubmitting = false;
+            submitBtn.disabled = false;
             form.style.display = "block";
             success.style.display = "none";
             box.style.setProperty("--modal-accent", app.color);
@@ -1207,7 +1259,8 @@
 
         async function handleSubmit(e) {
             e.preventDefault();
-            if (!currentSession || !verifiedProfile || !verifiedProfile.discordName) return;
+            if (isSubmitting) return;
+            if (!currentSession || !verifiedProfile || !verifiedProfile.discordName || !currentAppType) return;
 
             if (currentAppType === "whitelist") {
                 const pendingWl = getUserPendingWhitelist();
@@ -1225,25 +1278,31 @@
                 return;
             }
 
-            const labels = Array.from(document.querySelectorAll("#fieldsContainer label")).map(l => l.textContent);
-            const values = Array.from(document.querySelectorAll("#fieldsContainer input, #fieldsContainer textarea")).map(el => el.value.trim());
-
+            const groups = Array.from(document.querySelectorAll("#fieldsContainer .form-group"));
             const answers = {};
-            labels.forEach((lbl, idx) => {
-                answers[lbl] = idx === 0 ? verifiedProfile.discordName : values[idx];
-            });
+            for (let i = 0; i < groups.length; i++) {
+                const lbl = groups[i].querySelector("label")?.textContent?.trim() || `FIELD_${i + 1}`;
+                const fieldEl = groups[i].querySelector("input, textarea");
+                const rawVal = fieldEl ? fieldEl.value.trim() : "";
+                if (!fieldEl?.readOnly && !rawVal) return;
+                answers[lbl] = i === 0 ? verifiedProfile.discordName : rawVal;
+            }
+
+            isSubmitting = true;
+            const submitBtn = document.getElementById("submitAppBtn");
+            submitBtn.disabled = true;
 
             const nowMs = Date.now();
             const nowLabel = new Date(nowMs).toLocaleString();
-            const docId = `${currentAppType}_${currentSession}_${nowMs}`;
+            const sKey = normalizeSessionKey(currentSession, verifiedProfile.discordName);
+            const docId = `${currentAppType}_${sKey}_${nowMs}`;
 
-            appCounter += 1;
-            const appNumber = appCounter;
+            let finalNumber = appCounter + 1;
 
             const newRecord = {
                 id: docId,
-                appNumber,
-                sessionId: currentSession,
+                appNumber: finalNumber,
+                sessionId: sKey,
                 discordName: verifiedProfile.discordName,
                 type: currentAppType,
                 answers,
@@ -1259,15 +1318,20 @@
                         const snap = await tx.get(counterRef);
                         const currentCloudNum = snap.exists && typeof snap.data().appCounter === "number"
                             ? snap.data().appCounter
-                            : appCounter - 1;
+                            : appCounter;
                         const nextNum = currentCloudNum + 1;
                         newRecord.appNumber = nextNum;
+                        finalNumber = nextNum;
                         tx.set(counterRef, { appCounter: nextNum }, { merge: true });
                         tx.set(db.collection("bestcity_applications").doc(docId), newRecord);
                     });
+                    appCounter = Math.max(appCounter, finalNumber);
                 } catch (err) {
                     console.error("Failed to save to Firestore:", err);
+                    appCounter = finalNumber;
                 }
+            } else {
+                appCounter = finalNumber;
             }
 
             allSubmissions = [newRecord, ...allSubmissions.filter(item => item.id !== docId)];
@@ -1277,13 +1341,15 @@
 
             document.getElementById("appForm").style.display = "none";
             document.getElementById("successMsg").style.display = "block";
-            document.getElementById("successTitle").textContent = `Application #${newRecord.appNumber} Sent!`;
+            document.getElementById("successTitle").textContent = `Application #${finalNumber} Sent!`;
             document.getElementById("successDesc").textContent = "Arrived in Accepted & Refused (Role: En Attente).";
 
+            isSubmitting = false;
             setTimeout(closeForm, 2000);
         }
 
         async function setDecision(subId, decision) {
+            if (decision !== "accepted" && decision !== "refused") return;
             const target = allSubmissions.find(item => item.id === subId);
             if (!target) return;
 
@@ -1308,13 +1374,8 @@
                     : item
             );
 
-            if (target.type === "whitelist") {
-                acceptedUsers[target.sessionId] = (decision === "accepted");
-            } else if (target.type === "whitelister") {
-                whitelisterUsers[target.sessionId] = (decision === "accepted");
-            }
-
             syncListsFromAll();
+            rebuildRoleMapsFromRecords();
             saveLocalCache();
             renderDecisionsList();
             renderLogsList();
@@ -1330,7 +1391,7 @@
                 whitelister: "WHITELISTER APPLICATION"
             };
             const base = labelMap[sub.type] || `${String(sub.type || "APPLICATION").toUpperCase()} APPLICATION`;
-            return `${base} #${sub.appNumber} • ${sub.discordName}`;
+            return `${escapeHtml(base)} #${escapeHtml(sub.appNumber)} • ${escapeHtml(sub.discordName)}`;
         }
 
         function renderDecisionsList() {
@@ -1346,8 +1407,8 @@
             list.innerHTML = pendingSubmissions.map(sub => {
                 const boxes = Object.entries(sub.answers || {}).map(([k, v]) => `
                     <div class="answer-box">
-                        <span>${k}</span>
-                        <div>${v}</div>
+                        <span>${escapeHtml(k)}</span>
+                        <div>${escapeHtml(v)}</div>
                     </div>
                 `).join("");
 
@@ -1355,14 +1416,14 @@
                     <div class="item-card">
                         <div class="item-top">
                             <div>
-                                <strong>${formatAppTypeTitle(sub)}</strong> <span style="color:#8a94a6;font-size:12px;">• ${sub.updatedAt}</span>
+                                <strong>${formatAppTypeTitle(sub)}</strong> <span style="color:#8a94a6;font-size:12px;">• ${escapeHtml(sub.updatedAt || "")}</span>
                             </div>
                             <span class="status-pill attente">en attente</span>
                         </div>
                         <div class="answers-grid">${boxes}</div>
                         <div class="item-actions">
-                            <button type="button" class="btn-accept" onclick="setDecision('${sub.id}', 'accepted')">Accept</button>
-                            <button type="button" class="btn-refuse" onclick="setDecision('${sub.id}', 'refused')">Refuse</button>
+                            <button type="button" class="btn-accept" onclick="setDecision('${escapeHtml(sub.id)}', 'accepted')">Accept</button>
+                            <button type="button" class="btn-refuse" onclick="setDecision('${escapeHtml(sub.id)}', 'refused')">Refuse</button>
                         </div>
                     </div>
                 `;
@@ -1386,18 +1447,22 @@
             list.innerHTML = logsSubmissions.map(sub => {
                 const boxes = Object.entries(sub.answers || {}).map(([k, v]) => `
                     <div class="answer-box">
-                        <span>${k}</span>
-                        <div>${v}</div>
+                        <span>${escapeHtml(k)}</span>
+                        <div>${escapeHtml(v)}</div>
                     </div>
                 `).join("");
+
+                const safeStatus = (sub.status === "accepted" || sub.status === "refused" || sub.status === "attente")
+                    ? sub.status
+                    : "attente";
 
                 return `
                     <div class="item-card">
                         <div class="item-top">
                             <div>
-                                <strong>${formatAppTypeTitle(sub)}</strong> <span style="color:#8a94a6;font-size:12px;">• ${sub.decidedAtLabel || sub.updatedAt}</span>
+                                <strong>${formatAppTypeTitle(sub)}</strong> <span style="color:#8a94a6;font-size:12px;">• ${escapeHtml(sub.decidedAtLabel || sub.updatedAt || "")}</span>
                             </div>
-                            <span class="status-pill ${sub.status}">${sub.status}</span>
+                            <span class="status-pill ${safeStatus}">${escapeHtml(safeStatus)}</span>
                         </div>
                         <div class="answers-grid">${boxes}</div>
                     </div>
