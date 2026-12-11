@@ -645,9 +645,6 @@
     <nav>
         <a class="brand-text" onclick="showSection('mainView')">BEST<span>CITY</span></a>
         <ul class="nav-links">
-            <li><a id="navHome" onclick="showSection('mainView')">Home</a></li>
-            <li><a id="navEvents" onclick="showSection('mainView')">Events</a></li>
-            <li><a id="navRules" onclick="showSection('mainView')">Rules</a></li>
             <li><a class="active" id="navApps" onclick="showSection('mainView')">Applications</a></li>
             <li><button type="button" id="navLogsApp" onclick="openLogsApp()">Logs Application</button></li>
             <li><button type="button" id="navAcceptedRefused" onclick="openAcceptedRefused()">Accepted & Refused</button></li>
@@ -661,14 +658,14 @@
         <div class="header">
             <div class="badge">Recruitment Portal</div>
             <h1>BESTCITY APPLICATIONS</h1>
-            <p>Verify with Discord first to unlock Whitelist. Once submitted, your application gets a number and your role becomes En Attente.</p>
+            <p>أثبت حساب ديسكورد متاعك أولاً باش يتحلّلك الـ Whitelist؛ كي تبعث الأبليكاسيون تاخذ رقمها التسلسلي وتولي في حالة En Attente.</p>
         </div>
 
         <div class="discord-gate">
             <div class="discord-card" id="discordCard">
                 <div class="discord-info">
-                    <h3 id="discordTitle">DISCORD VERIFICATION REQUIRED</h3>
-                    <p id="discordDesc">Click Verify with Discord to confirm your Discord name and unlock Whitelist.</p>
+                    <h3 id="discordTitle">لازم تثبت حساب ديسكورد</h3>
+                    <p id="discordDesc">انزل على Verify with Discord باش يثبت اسم ديسكورد متاعك ويتحلّلك الـ Whitelist.</p>
                     <div class="discord-meta" id="discordMeta"></div>
                 </div>
                 <button type="button" class="discord-btn" id="discordAuthBtn" onclick="startDiscordVerify()">
@@ -681,35 +678,35 @@
             <div class="card whitelist locked" id="card-whitelist" onclick="openForm('whitelist')">
                 <div class="icon-box">🪪</div>
                 <h3>WHITELIST</h3>
-                <p>Apply to become an official citizen of BestCity.</p>
+                <p>قدّم أبليكاسيون باش تولي مواطن رسمي في BestCity.</p>
                 <div class="apply-btn" id="btn-text-whitelist">Verify Discord First</div>
             </div>
 
             <div class="card police locked" id="card-police" onclick="openForm('police')">
                 <div class="icon-box">🛡️</div>
                 <h3>POLICE DEPARTMENT</h3>
-                <p>Enforce the law, maintain order, and protect the streets of BestCity.</p>
+                <p>فرض القانون وحفظ النظام وحماية شوارع BestCity.</p>
                 <div class="apply-btn" id="btn-text-police">Locked (Accepted Required)</div>
             </div>
 
             <div class="card ems locked" id="card-ems" onclick="openForm('ems')">
                 <div class="icon-box">🚑</div>
                 <h3>EMS DEPARTMENT</h3>
-                <p>Save lives, respond to emergencies, and provide critical medical services.</p>
+                <p>إنقاذ الأرواح والتدخل في الطوارئ وتقديم الإسعافات.</p>
                 <div class="apply-btn" id="btn-text-ems">Locked (Accepted Required)</div>
             </div>
 
             <div class="card gang locked" id="card-gang" onclick="openForm('gang')">
                 <div class="icon-box">💀</div>
                 <h3>GANG & FAMILY</h3>
-                <p>Establish your syndicate, build alliances, and control your territory.</p>
+                <p>أسس مجموعتك وابنِ تحالفاتك وسيطر على منطقتك.</p>
                 <div class="apply-btn" id="btn-text-gang">Locked (Accepted Required)</div>
             </div>
 
             <div class="card whitelister locked" id="card-whitelister" onclick="openForm('whitelister')">
                 <div class="icon-box">🎖️</div>
                 <h3>WHITELISTER</h3>
-                <p>Apply for the Whitelister role after your Whitelist is accepted.</p>
+                <p>قدّم على رتبة Whitelister بعد قبول الأبليكاسيون متاعك.</p>
                 <div class="apply-btn" id="btn-text-whitelister">Locked (Accepted Required)</div>
             </div>
         </div>
@@ -719,7 +716,7 @@
         <div class="section-header-bar">
             <div>
                 <h2>Logs Application</h2>
-                <p id="logsStats">All submitted & reviewed applications are shown here.</p>
+                <p id="logsStats">كل الأبليكاسيونات اللي تعدّات واللي تراجعوا يظهروا هنا بالترتيب.</p>
             </div>
             <button type="button" class="back-btn" onclick="showSection('mainView')">Back to Applications</button>
         </div>
@@ -730,7 +727,7 @@
         <div class="section-header-bar">
             <div>
                 <h2>Accepted & Refused</h2>
-                <p id="roomStats">Pending applications waiting for Accept or Refuse decision.</p>
+                <p id="roomStats">الأبليكاسيونات اللي تستنى في قرار القبول ولا الرفض.</p>
             </div>
             <button type="button" class="back-btn" onclick="showSection('mainView')">Back to Applications</button>
         </div>
@@ -741,7 +738,7 @@
         <div class="modal-box" id="modalBox">
             <button class="close-btn" onclick="closeForm()">&times;</button>
             <h2 class="modal-title" id="modalTitle">Application</h2>
-            <p class="modal-subtitle" id="modalSubtitle">Please fill out all fields below.</p>
+            <p class="modal-subtitle" id="modalSubtitle">عمّر الكل المعطيات المطلوبة تحت.</p>
 
             <form id="appForm" onsubmit="handleSubmit(event)">
                 <div id="fieldsContainer"></div>
@@ -749,8 +746,8 @@
             </form>
 
             <div class="success-msg" id="successMsg">
-                <h3 id="successTitle">Application Submitted!</h3>
-                <p id="successDesc">Your application has been sent.</p>
+                <h3 id="successTitle">تبعثت الأبليكاسيون!</h3>
+                <p id="successDesc">الأبليكاسيون متاعك وصلت.</p>
             </div>
         </div>
     </div>
@@ -759,7 +756,7 @@
         <div class="modal-box" style="--modal-accent: #8a2be2;">
             <button class="close-btn" onclick="closeOwnerLoginModal()">&times;</button>
             <h2 class="modal-title">OWNER ACCESS</h2>
-            <p class="modal-subtitle">Enter your Discord ID to unlock Whitelister & Accepted / Refused.</p>
+            <p class="modal-subtitle">حط الـ Discord ID متاعك باش تحل Whitelister وAccepted / Refused.</p>
             <form onsubmit="handleOwnerLogin(event)">
                 <div class="form-group">
                     <label>YOUR DISCORD ID</label>
@@ -785,18 +782,18 @@
         const OWNER_DISCORD_ID = "1356770686466658467";
         const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
-        const SESSION_KEY = "bc_discord_verified_user_v16";
-        const PROFILE_KEY = "bc_discord_verified_profile_v16";
-        const OWNER_SESSION_KEY = "bc_owner_verified_id_v16";
+        const SESSION_KEY = "bc_discord_verified_user_v17";
+        const PROFILE_KEY = "bc_discord_verified_profile_v17";
+        const OWNER_SESSION_KEY = "bc_owner_verified_id_v17";
 
         let currentSession = sessionStorage.getItem(SESSION_KEY) || "";
         let verifiedProfile = JSON.parse(sessionStorage.getItem(PROFILE_KEY) || "null");
         let loggedOwnerId = sessionStorage.getItem(OWNER_SESSION_KEY) || "";
 
-        let allSubmissions = JSON.parse(localStorage.getItem("bc_all_apps_v16") || "[]");
+        let allSubmissions = JSON.parse(localStorage.getItem("bc_all_apps_v17") || "[]");
         let pendingSubmissions = [];
         let logsSubmissions = [];
-        let appCounter = Number(localStorage.getItem("bc_counter_v16") || "0");
+        let appCounter = Number(localStorage.getItem("bc_counter_v17") || "0");
         let acceptedUsers = {};
         let whitelisterUsers = {};
         let currentAppType = null;
@@ -835,18 +832,18 @@
                     normalizeSessionKey(item.sessionId, item.discordName) &&
                     Number(item.createdAtMs) > 0
                 )
-                .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
+                .sort((a, b) => (Number(a.appNumber || a.createdAtMs) || 0) - (Number(b.appNumber || b.createdAtMs) || 0));
 
             logsSubmissions = allSubmissions
                 .slice()
-                .sort((a, b) => (Number(b.decidedAt || b.createdAtMs) || 0) - (Number(a.decidedAt || a.createdAtMs) || 0));
+                .sort((a, b) => (Number(a.appNumber || a.createdAtMs) || 0) - (Number(b.appNumber || b.createdAtMs) || 0));
         }
 
         function saveLocalCache() {
-            localStorage.setItem("bc_all_apps_v16", JSON.stringify(allSubmissions));
-            localStorage.setItem("bc_counter_v16", String(appCounter));
-            localStorage.setItem("bc_accepted_v16", JSON.stringify(acceptedUsers));
-            localStorage.setItem("bc_whitelister_v16", JSON.stringify(whitelisterUsers));
+            localStorage.setItem("bc_all_apps_v17", JSON.stringify(allSubmissions));
+            localStorage.setItem("bc_counter_v17", String(appCounter));
+            localStorage.setItem("bc_accepted_v17", JSON.stringify(acceptedUsers));
+            localStorage.setItem("bc_whitelister_v17", JSON.stringify(whitelisterUsers));
         }
 
         function rebuildRoleMapsFromRecords() {
@@ -876,16 +873,21 @@
 
             db.collection("bestcity_state").doc("main_counter").onSnapshot((doc) => {
                 if (doc.exists && typeof doc.data().appCounter === "number") {
-                    appCounter = Math.max(0, doc.data().appCounter);
+                    appCounter = Math.max(appCounter, doc.data().appCounter);
                     saveLocalCache();
                 }
             });
 
             db.collection("bestcity_applications").onSnapshot((snapshot) => {
                 const cloudDocs = [];
+                let maxSeenNumber = appCounter;
+
                 snapshot.forEach((doc) => {
                     const data = doc.data() || {};
                     const sKey = normalizeSessionKey(data.sessionId, data.discordName);
+                    if (typeof data.appNumber === "number" && data.appNumber > maxSeenNumber) {
+                        maxSeenNumber = data.appNumber;
+                    }
                     if (sKey && (data.status === "attente" || data.status === "accepted" || data.status === "refused")) {
                         cloudDocs.push({
                             id: doc.id,
@@ -895,6 +897,7 @@
                     }
                 });
 
+                appCounter = Math.max(appCounter, maxSeenNumber);
                 allSubmissions = cloudDocs;
                 syncListsFromAll();
                 rebuildRoleMapsFromRecords();
@@ -960,7 +963,7 @@
             const totalMinutes = Math.ceil(ms / 60000);
             const hours = Math.floor(totalMinutes / 60);
             const minutes = totalMinutes % 60;
-            return `${hours}h ${minutes}m`;
+            return `${hours}س ${minutes}د`;
         }
 
         function isOwner() {
@@ -1009,24 +1012,24 @@
 
             if (isVerified) {
                 card.classList.add("verified");
-                title.textContent = "DISCORD VERIFIED";
+                title.textContent = "حساب ديسكورد مثبت";
                 meta.textContent = `Discord: ${verifiedProfile.discordName}`;
                 if (hasWlster) {
-                    desc.textContent = "Role: Whitelister active. Accepted & Refused and Logs Application are unlocked.";
+                    desc.textContent = "رتبة Whitelister مفعلة؛ Accepted & Refused وLogs Application محلولين.";
                 } else if (isAccepted) {
-                    desc.textContent = "Accepted! Role: Accepted active. Police, EMS, Gang, and Whitelister are unlocked.";
+                    desc.textContent = "مقبول! رتبة Accepted مفعلة؛ Police وEMS وGang وWhitelister محلولين.";
                 } else if (isAttente) {
-                    desc.textContent = `App #${pendingWl.appNumber} is En Attente. Duplicate submission is blocked.`;
+                    desc.textContent = `الأبليكاسيون رقم #${pendingWl.appNumber} في حالة En Attente وما تنجمش تبعث وحدة أخرى توا.`;
                 } else if (cooldownMs > 0) {
-                    desc.textContent = `Refused. You can apply again after ${formatRemainingTime(cooldownMs)}.`;
+                    desc.textContent = `مرفوضة. تنجم تعاود تقدم بعد ${formatRemainingTime(cooldownMs)}.`;
                 } else {
-                    desc.textContent = "Discord verified. Whitelist is unlocked and your Discord name is filled automatically.";
+                    desc.textContent = "ديسكورد مثبت؛ الـ Whitelist محلول واسم ديسكورد متاعك يتعمر وحدو.";
                 }
                 authBtn.textContent = "Verified ✓";
             } else {
                 card.classList.remove("verified");
-                title.textContent = "DISCORD VERIFICATION REQUIRED";
-                desc.textContent = "Click Verify with Discord to confirm your Discord name and unlock Whitelist.";
+                title.textContent = "لازم تثبت حساب ديسكورد";
+                desc.textContent = "انزل على Verify with Discord باش يثبت اسم ديسكورد متاعك ويتحلّلك الـ Whitelist.";
                 meta.textContent = "";
                 authBtn.textContent = "Verify with Discord";
             }
@@ -1118,59 +1121,59 @@
         const applications = {
             whitelist: {
                 title: "WHITELIST APPLICATION",
-                subtitle: "Your Discord name is filled automatically.",
+                subtitle: "اسم ديسكورد متاعك يتعمر وحدو.",
                 color: "#00f2fe",
                 questions: [
                     { label: "DISCORD NAME", type: "text", autoDiscord: true },
-                    { label: "NAME IRL", type: "text", placeholder: "Your real name..." },
-                    { label: "AGE IRL (+16)", type: "number", min: 16, placeholder: "Must be 16 or older..." },
-                    { label: "NAME CHARACTER", type: "text", placeholder: "Your character name..." },
-                    { label: "BACKSTORY", type: "textarea", placeholder: "Write your character backstory..." }
+                    { label: "NAME IRL", type: "text", placeholder: "اسمك الحقيقي..." },
+                    { label: "AGE IRL (+16)", type: "number", min: 16, placeholder: "عمرك لازم 16 سنة أو أكثر..." },
+                    { label: "NAME CHARACTER", type: "text", placeholder: "اسم الشخصية..." },
+                    { label: "BACKSTORY", type: "textarea", placeholder: "اكتب قصة الشخصية متاعك..." }
                 ]
             },
             police: {
                 title: "POLICE APPLICATION",
-                subtitle: "Available only after your Whitelist is Accepted.",
+                subtitle: "تتحل كان بعد ما تتقبل الـ Whitelist متاعك.",
                 color: "#3b82f6",
                 questions: [
                     { label: "DISCORD NAME", type: "text", autoDiscord: true },
-                    { label: "NAME PLAYER", type: "text", placeholder: "Your name..." },
-                    { label: "AGE IRL", type: "number", placeholder: "Your real age..." },
-                    { label: "3LECH 7EB TAL3EB POLICE", type: "textarea", placeholder: "Write your answer..." }
+                    { label: "NAME PLAYER", type: "text", placeholder: "اسمك..." },
+                    { label: "AGE IRL", type: "number", placeholder: "عمرك الحقيقي..." },
+                    { label: "3LECH 7EB TAL3EB POLICE", type: "textarea", placeholder: "اكتب إجابتك..." }
                 ]
             },
             gang: {
                 title: "GANG & FAMILY APPLICATION",
-                subtitle: "Available only after your Whitelist is Accepted.",
+                subtitle: "تتحل كان بعد ما تتقبل الـ Whitelist متاعك.",
                 color: "#a855f7",
                 questions: [
                     { label: "DISCORD NAME", type: "text", autoDiscord: true },
-                    { label: "NAME CHARACTER", type: "text", placeholder: "Your character name..." },
-                    { label: "AGE CHARACTER", type: "number", placeholder: "Your character age..." },
-                    { label: "ID PLAYER", type: "text", placeholder: "Your Player ID..." },
-                    { label: "3LECH 7EB TAL3EB", type: "textarea", placeholder: "Write your answer..." }
+                    { label: "NAME CHARACTER", type: "text", placeholder: "اسم الشخصية..." },
+                    { label: "AGE CHARACTER", type: "number", placeholder: "عمر الشخصية..." },
+                    { label: "ID PLAYER", type: "text", placeholder: "الـ Player ID متاعك..." },
+                    { label: "3LECH 7EB TAL3EB", type: "textarea", placeholder: "اكتب إجابتك..." }
                 ]
             },
             ems: {
                 title: "EMS APPLICATION",
-                subtitle: "Available only after your Whitelist is Accepted.",
+                subtitle: "تتحل كان بعد ما تتقبل الـ Whitelist متاعك.",
                 color: "#ef4444",
                 questions: [
                     { label: "DISCORD NAME", type: "text", autoDiscord: true },
-                    { label: "NAME CHARACTER", type: "text", placeholder: "Your character name..." },
-                    { label: "AGE CHARACTER", type: "number", placeholder: "Your character age..." },
-                    { label: "3LECH 7EB TAL3EB EMS", type: "textarea", placeholder: "Write your answer..." }
+                    { label: "NAME CHARACTER", type: "text", placeholder: "اسم الشخصية..." },
+                    { label: "AGE CHARACTER", type: "number", placeholder: "عمر الشخصية..." },
+                    { label: "3LECH 7EB TAL3EB EMS", type: "textarea", placeholder: "اكتب إجابتك..." }
                 ]
             },
             whitelister: {
                 title: "WHITELISTER APPLICATION",
-                subtitle: "When accepted, Whitelister role, Accepted & Refused, and Logs Application appear.",
+                subtitle: "كي تتقبل، يظهرلك دور Whitelister وAccepted & Refused وLogs Application.",
                 color: "#10b981",
                 questions: [
                     { label: "DISCORD NAME", type: "text", autoDiscord: true },
-                    { label: "NAME PLAYER", type: "text", placeholder: "Your player name..." },
-                    { label: "DISCORD / EXPERIENCE", type: "text", placeholder: "Your whitelisting experience..." },
-                    { label: "WHY WHITELISTER", type: "textarea", placeholder: "Why do you want the Whitelister role..." }
+                    { label: "NAME PLAYER", type: "text", placeholder: "اسم اللاعب متاعك..." },
+                    { label: "DISCORD / EXPERIENCE", type: "text", placeholder: "خبرتك في الـ Whitelisting..." },
+                    { label: "WHY WHITELISTER", type: "textarea", placeholder: "علاش تحب رتبة Whitelister..." }
                 ]
             }
         };
@@ -1257,6 +1260,42 @@
             }
         }
 
+        async function reserveNextGlobalAppNumber() {
+            let maxExisting = appCounter;
+            allSubmissions.forEach(item => {
+                if (typeof item.appNumber === "number" && item.appNumber > maxExisting) {
+                    maxExisting = item.appNumber;
+                }
+            });
+
+            if (!db) {
+                return maxExisting + 1;
+            }
+
+            try {
+                const counterRef = db.collection("bestcity_state").doc("main_counter");
+                const reservedNumber = await db.runTransaction(async (tx) => {
+                    const snap = await tx.get(counterRef);
+                    const cloudVal = (snap.exists && typeof snap.data().appCounter === "number")
+                        ? snap.data().appCounter
+                        : 0;
+                    const nextVal = Math.max(maxExisting, cloudVal) + 1;
+                    tx.set(counterRef, { appCounter: nextVal }, { merge: true });
+                    return nextVal;
+                });
+                return reservedNumber;
+            } catch (_) {
+                const nextFallback = maxExisting + 1;
+                try {
+                    await db.collection("bestcity_state").doc("main_counter").set(
+                        { appCounter: nextFallback },
+                        { merge: true }
+                    );
+                } catch (__) {}
+                return nextFallback;
+            }
+        }
+
         async function handleSubmit(e) {
             e.preventDefault();
             if (isSubmitting) return;
@@ -1295,23 +1334,8 @@
             const nowMs = Date.now();
             const nowLabel = new Date(nowMs).toLocaleString();
             const sKey = normalizeSessionKey(currentSession, verifiedProfile.discordName);
-            const docId = `${currentAppType}_${sKey}_${nowMs}`;
-
-            let finalNumber = appCounter + 1;
-            let savedToCloud = false;
-            let cloudErr = "";
-
-            if (db) {
-                try {
-                    const counterDoc = await db.collection("bestcity_state").doc("main_counter").get();
-                    const cloudCounter = (counterDoc.exists && typeof counterDoc.data().appCounter === "number")
-                        ? counterDoc.data().appCounter
-                        : appCounter;
-                    finalNumber = Math.max(appCounter, cloudCounter) + 1;
-                } catch (_) {
-                    finalNumber = appCounter + 1;
-                }
-            }
+            const finalNumber = await reserveNextGlobalAppNumber();
+            const docId = `${currentAppType}_${finalNumber}_${sKey}_${nowMs}`;
 
             const newRecord = {
                 id: docId,
@@ -1325,13 +1349,12 @@
                 updatedAt: nowLabel
             };
 
+            let savedToCloud = false;
+            let cloudErr = "";
+
             if (db) {
                 try {
                     await db.collection("bestcity_applications").doc(docId).set(newRecord);
-                    await db.collection("bestcity_state").doc("main_counter").set(
-                        { appCounter: finalNumber },
-                        { merge: true }
-                    );
                     savedToCloud = true;
                 } catch (err) {
                     cloudErr = err && err.message ? err.message : String(err);
@@ -1339,7 +1362,7 @@
                 }
             }
 
-            appCounter = finalNumber;
+            appCounter = Math.max(appCounter, finalNumber);
             allSubmissions = [newRecord, ...allSubmissions.filter(item => item.id !== docId)];
             syncListsFromAll();
             saveLocalCache();
@@ -1347,10 +1370,10 @@
 
             document.getElementById("appForm").style.display = "none";
             document.getElementById("successMsg").style.display = "block";
-            document.getElementById("successTitle").textContent = `Application #${finalNumber} Sent!`;
+            document.getElementById("successTitle").textContent = `أبليكاسيون رقم #${finalNumber} تبعثت!`;
             document.getElementById("successDesc").textContent = savedToCloud
-                ? "Sent to your site dashboard."
-                : `Local only — Cloud error: ${cloudErr}`;
+                ? "وصلت للسيت متاعك وخذات رقمها بالترتيب."
+                : `محلي فقط — خطأ في السحابة: ${cloudErr}`;
 
             isSubmitting = false;
             setTimeout(closeForm, 2000);
@@ -1405,10 +1428,10 @@
         function renderDecisionsList() {
             const list = document.getElementById("decisionsList");
             const stats = document.getElementById("roomStats");
-            stats.textContent = `Pending applications waiting for decision: ${pendingSubmissions.length}`;
+            stats.textContent = `الأبليكاسيونات اللي تستنى في قرار: ${pendingSubmissions.length}`;
 
             if (!pendingSubmissions.length) {
-                list.innerHTML = `<div class="empty-box">No pending applications.</div>`;
+                list.innerHTML = `<div class="empty-box">ما فما حتى أبليكاسيون تستنى في قرار توا.</div>`;
                 return;
             }
 
@@ -1445,10 +1468,10 @@
             const refusedCount = logsSubmissions.filter(s => s.status === "refused").length;
             const pendingCount = logsSubmissions.filter(s => s.status === "attente").length;
 
-            stats.textContent = `Total Logs: ${logsSubmissions.length} • Pending: ${pendingCount} • Accepted: ${acceptedCount} • Refused: ${refusedCount}`;
+            stats.textContent = `المجموع: ${logsSubmissions.length} • En Attente: ${pendingCount} • Accepted: ${acceptedCount} • Refused: ${refusedCount}`;
 
             if (!logsSubmissions.length) {
-                list.innerHTML = `<div class="empty-box">No applications in Logs.</div>`;
+                list.innerHTML = `<div class="empty-box">ما فما حتى أبليكاسيون في السجل توا.</div>`;
                 return;
             }
 
