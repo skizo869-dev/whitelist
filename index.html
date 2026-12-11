@@ -228,18 +228,6 @@
             color: #07070a;
         }
 
-        .gate-note {
-            margin-top: 10px;
-            font-size: 13px;
-            text-align: center;
-            min-height: 18px;
-            color: #fbbf24;
-        }
-
-        .gate-note.ok {
-            color: #10b981;
-        }
-
         .container {
             max-width: 1250px;
             margin: 35px auto 80px;
@@ -682,7 +670,6 @@
                     Verify with Discord
                 </button>
             </div>
-            <div class="gate-note" id="gateNote"></div>
         </div>
 
         <div class="container">
@@ -894,13 +881,6 @@
             sessionStorage.setItem(PROFILE_KEY, JSON.stringify(verifiedProfile));
 
             refreshUI();
-            setNote("Discord verified — WHITELIST is now unlocked.", "ok");
-        }
-
-        function setNote(msg, type = "") {
-            const el = document.getElementById("gateNote");
-            el.className = "gate-note" + (type ? " " + type : "");
-            el.textContent = msg;
         }
 
         function getUserPendingWhitelist() {
