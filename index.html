@@ -714,7 +714,7 @@
         <div class="section-header-bar">
             <div>
                 <h2>Logs Application</h2>
-                <p id="logsStats">All reviewed applications (Accepted & Refused) are moved here automatically.</p>
+                <p id="logsStats">All submitted & reviewed applications are shown here.</p>
             </div>
             <button type="button" class="back-btn" onclick="showSection('mainView')">Back to Applications</button>
         </div>
@@ -787,8 +787,9 @@
         let verifiedProfile = JSON.parse(sessionStorage.getItem(PROFILE_KEY) || "null");
         let loggedOwnerId = sessionStorage.getItem(OWNER_SESSION_KEY) || "";
 
-        let pendingSubmissions = JSON.parse(localStorage.getItem("bc_pending_v14") || "[]");
-        let logsSubmissions = JSON.parse(localStorage.getItem("bc_logs_v14") || "[]");
+        let allSubmissions = JSON.parse(localStorage.getItem("bc_all_apps_v14") || "[]");
+        let pendingSubmissions = [];
+        let logsSubmissions = [];
         let appCounter = Number(localStorage.getItem("bc_counter_v14") || "0");
         let acceptedUsers = JSON.parse(localStorage.getItem("bc_accepted_v14") || "{}");
         let whitelisterUsers = JSON.parse(localStorage.getItem("bc_whitelister_v14") || "{}");
@@ -804,9 +805,18 @@
             db = firebase.firestore();
         }
 
+        function syncListsFromAll() {
+            pendingSubmissions = allSubmissions
+                .filter(item => item.status === "attente")
+                .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+            logsSubmissions = allSubmissions
+                .slice()
+                .sort((a, b) => (b.decidedAt || b.createdAtMs || 0) - (a.decidedAt || a.createdAtMs || 0));
+        }
+
         function saveLocalCache() {
-            localStorage.setItem("bc_pending_v14", JSON.stringify(pendingSubmissions));
-            localStorage.setItem("bc_logs_v14", JSON.stringify(logsSubmissions));
+            localStorage.setItem("bc_all_apps_v14", JSON.stringify(allSubmissions));
             localStorage.setItem("bc_counter_v14", String(appCounter));
             localStorage.setItem("bc_accepted_v14", JSON.stringify(acceptedUsers));
             localStorage.setItem("bc_whitelister_v14", JSON.stringify(whitelisterUsers));
@@ -816,7 +826,7 @@
             const nextAccepted = {};
             const nextWhitelister = {};
 
-            [...logsSubmissions, ...pendingSubmissions].forEach(rec => {
+            allSubmissions.forEach(rec => {
                 if (rec.type === "whitelist" && rec.status === "accepted") {
                     nextAccepted[rec.sessionId] = true;
                 }
@@ -830,6 +840,9 @@
         }
 
         function startCloudSync() {
+            syncListsFromAll();
+            rebuildRoleMapsFromRecords();
+
             if (!db) return;
 
             db.collection("bestcity_state").doc("main_counter").onSnapshot((doc) => {
@@ -840,19 +853,17 @@
             });
 
             db.collection("bestcity_applications").onSnapshot((snapshot) => {
-                const allDocs = [];
+                const cloudDocs = [];
                 snapshot.forEach((doc) => {
-                    allDocs.push({ id: doc.id, ...doc.data() });
+                    cloudDocs.push({ id: doc.id, ...doc.data() });
                 });
 
-                pendingSubmissions = allDocs
-                    .filter(item => item.status === "attente")
-                    .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                const mergedById = new Map();
+                allSubmissions.forEach(item => mergedById.set(item.id, item));
+                cloudDocs.forEach(item => mergedById.set(item.id, item));
 
-                logsSubmissions = allDocs
-                    .filter(item => item.status === "accepted" || item.status === "refused")
-                    .sort((a, b) => (b.decidedAt || b.createdAtMs || 0) - (a.decidedAt || a.createdAtMs || 0));
-
+                allSubmissions = Array.from(mergedById.values());
+                syncListsFromAll();
                 rebuildRoleMapsFromRecords();
                 saveLocalCache();
                 refreshUI();
@@ -890,7 +901,7 @@
 
         function getUserLatestRefusedWhitelist() {
             if (!currentSession) return null;
-            return logsSubmissions.find(item => item.sessionId === currentSession && item.type === "whitelist" && item.status === "refused") || null;
+            return allSubmissions.find(item => item.sessionId === currentSession && item.type === "whitelist" && item.status === "refused") || null;
         }
 
         function getRemainingCooldownMs(refusedRec) {
@@ -1257,13 +1268,11 @@
                 } catch (err) {
                     console.error("Failed to save to Firestore:", err);
                 }
-            } else {
-                pendingSubmissions = pendingSubmissions.filter(item => !(item.sessionId === currentSession && item.type === currentAppType));
-                pendingSubmissions.unshift(newRecord);
-                saveLocalCache();
-                renderDecisionsList();
             }
 
+            allSubmissions = [newRecord, ...allSubmissions.filter(item => item.id !== docId)];
+            syncListsFromAll();
+            saveLocalCache();
             refreshUI();
 
             document.getElementById("appForm").style.display = "none";
@@ -1275,7 +1284,7 @@
         }
 
         async function setDecision(subId, decision) {
-            const target = pendingSubmissions.find(item => item.id === subId);
+            const target = allSubmissions.find(item => item.id === subId);
             if (!target) return;
 
             const decidedAt = Date.now();
@@ -1288,19 +1297,16 @@
                         decidedAt,
                         decidedAtLabel
                     });
-                    return;
                 } catch (err) {
                     console.error("Failed to update decision in Firestore:", err);
                 }
             }
 
-            pendingSubmissions = pendingSubmissions.filter(item => item.id !== subId);
-            logsSubmissions.unshift({
-                ...target,
-                status: decision,
-                decidedAt,
-                decidedAtLabel
-            });
+            allSubmissions = allSubmissions.map(item =>
+                item.id === subId
+                    ? { ...item, status: decision, decidedAt, decidedAtLabel }
+                    : item
+            );
 
             if (target.type === "whitelist") {
                 acceptedUsers[target.sessionId] = (decision === "accepted");
@@ -1308,10 +1314,23 @@
                 whitelisterUsers[target.sessionId] = (decision === "accepted");
             }
 
+            syncListsFromAll();
             saveLocalCache();
             renderDecisionsList();
             renderLogsList();
             refreshUI();
+        }
+
+        function formatAppTypeTitle(sub) {
+            const labelMap = {
+                whitelist: "WHITELIST APPLICATION",
+                police: "POLICE APPLICATION",
+                ems: "EMS APPLICATION",
+                gang: "GANG & FAMILY APPLICATION",
+                whitelister: "WHITELISTER APPLICATION"
+            };
+            const base = labelMap[sub.type] || `${String(sub.type || "APPLICATION").toUpperCase()} APPLICATION`;
+            return `${base} #${sub.appNumber} • ${sub.discordName}`;
         }
 
         function renderDecisionsList() {
@@ -1332,15 +1351,11 @@
                     </div>
                 `).join("");
 
-                const typeTitle = sub.type === "whitelister"
-                    ? `WHITELISTER APPLICATION #${sub.appNumber} • ${sub.discordName}`
-                    : `WHITELIST APPLICATION #${sub.appNumber} • ${sub.discordName}`;
-
                 return `
                     <div class="item-card">
                         <div class="item-top">
                             <div>
-                                <strong>${typeTitle}</strong> <span style="color:#8a94a6;font-size:12px;">• ${sub.updatedAt}</span>
+                                <strong>${formatAppTypeTitle(sub)}</strong> <span style="color:#8a94a6;font-size:12px;">• ${sub.updatedAt}</span>
                             </div>
                             <span class="status-pill attente">en attente</span>
                         </div>
@@ -1359,11 +1374,12 @@
             const stats = document.getElementById("logsStats");
             const acceptedCount = logsSubmissions.filter(s => s.status === "accepted").length;
             const refusedCount = logsSubmissions.filter(s => s.status === "refused").length;
+            const pendingCount = logsSubmissions.filter(s => s.status === "attente").length;
 
-            stats.textContent = `Total Logs: ${logsSubmissions.length} • Accepted: ${acceptedCount} • Refused: ${refusedCount}`;
+            stats.textContent = `Total Logs: ${logsSubmissions.length} • Pending: ${pendingCount} • Accepted: ${acceptedCount} • Refused: ${refusedCount}`;
 
             if (!logsSubmissions.length) {
-                list.innerHTML = `<div class="empty-box">No reviewed applications in Logs.</div>`;
+                list.innerHTML = `<div class="empty-box">No applications in Logs.</div>`;
                 return;
             }
 
@@ -1375,15 +1391,11 @@
                     </div>
                 `).join("");
 
-                const typeTitle = sub.type === "whitelister"
-                    ? `WHITELISTER APPLICATION #${sub.appNumber} • ${sub.discordName}`
-                    : `WHITELISTER APPLICATION #${sub.appNumber} • ${sub.discordName}`;
-
                 return `
                     <div class="item-card">
                         <div class="item-top">
                             <div>
-                                <strong>${typeTitle}</strong> <span style="color:#8a94a6;font-size:12px;">• ${sub.decidedAtLabel || sub.updatedAt}</span>
+                                <strong>${formatAppTypeTitle(sub)}</strong> <span style="color:#8a94a6;font-size:12px;">• ${sub.decidedAtLabel || sub.updatedAt}</span>
                             </div>
                             <span class="status-pill ${sub.status}">${sub.status}</span>
                         </div>
